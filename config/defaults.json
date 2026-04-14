@@ -1,0 +1,14 @@
+{
+  "vibe": "peer_coder",
+  "thresholds": {
+    "overwork_minutes": 90,
+    "debt_ratio": 0.85,
+    "loop_count": 3,
+    "stress_hits": 3
+  },
+  "stress_keywords": [
+    "stuck", "not working", "why", "broken", "frustrated",
+    "nothing works", "i don't get it", "ugh", "wtf", "again",
+    "still", "impossible", "hate this"
+  ]
+}
