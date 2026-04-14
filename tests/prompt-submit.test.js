@@ -97,6 +97,23 @@ test('detectSignals.stress fires when keyword hits >= threshold', () => {
   assert.ok(signals.some(s => s.type === 'stress'));
 });
 
+test('detectSignals.debt does not fire when ratio <= threshold', () => {
+  const state = freshState();
+  state.claude_tokens_total = 5000;
+  state.user_tokens_total = 5000; // ratio = 0.5
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'debt'));
+});
+
+test('detectSignals.stress does not fire when keyword hits < threshold', () => {
+  const state = freshState();
+  state.keyword_freq = { stuck: 1 }; // only 1 hit, threshold is 3
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'stress'));
+});
+
 test('buildInjection returns empty string when no signals', () => {
   assert.equal(buildInjection([], 'peer_coder'), '');
 });
