@@ -19,7 +19,7 @@ test('freshState returns zeroed state with current timestamp', () => {
   assert.equal(state.turn_count, 0);
   assert.equal(state.claude_tokens_total, 0);
   assert.equal(state.user_tokens_total, 0);
-  assert.deepEqual(state.keyword_freq, {});
+  assert.deepEqual(state.keyword_hits_per_turn, []);
   assert.deepEqual(state.approach_hashes, []);
   assert.ok(state.session_start >= before);
   assert.ok(state.session_start <= after);

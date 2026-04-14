@@ -12,11 +12,11 @@ export function updateMetrics(prompt, state) {
   state.user_tokens_total += Math.ceil(prompt.length / 4);
   state.last_activity = Math.floor(Date.now() / 1000);
 
-  for (const kw of config.stress_keywords) {
-    if (prompt.toLowerCase().includes(kw)) {
-      state.keyword_freq[kw] = (state.keyword_freq[kw] ?? 0) + 1;
-    }
-  }
+  const hitsThisTurn = config.stress_keywords.reduce(
+    (count, kw) => count + (prompt.toLowerCase().includes(kw) ? 1 : 0),
+    0
+  );
+  state.keyword_hits_per_turn = [...state.keyword_hits_per_turn, hitsThisTurn].slice(-10);
 }
 
 export function detectSignals(state, config) {
@@ -48,10 +48,10 @@ export function detectSignals(state, config) {
     }
   }
 
-  // Stress Cues
-  const totalHits = Object.values(state.keyword_freq).reduce((a, b) => a + b, 0);
-  if (totalHits >= config.thresholds.stress_hits) {
-    signals.push({ type: 'stress', value: `${totalHits}_hits` });
+  // Stress Cues (last 10 turns)
+  const recentHits = state.keyword_hits_per_turn.reduce((a, b) => a + b, 0);
+  if (recentHits >= config.thresholds.stress_hits) {
+    signals.push({ type: 'stress', value: `${recentHits}_hits` });
   }
 
   return signals;

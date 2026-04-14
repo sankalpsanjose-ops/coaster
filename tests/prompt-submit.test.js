@@ -41,11 +41,12 @@ test('countKeywordHits counts exact keyword matches case-insensitively', () => {
   assert.equal(countKeywordHits("everything is fine", keywords), 0);
 });
 
-test('updateMetrics accumulates keyword_freq across calls', () => {
+test('updateMetrics accumulates keyword_hits_per_turn across calls', () => {
   const state = freshState();
   updateMetrics("i'm stuck", state);
   updateMetrics("still stuck again", state);
-  assert.ok((state.keyword_freq['stuck'] ?? 0) >= 2);
+  assert.equal(state.keyword_hits_per_turn.length, 2);
+  assert.ok(state.keyword_hits_per_turn.reduce((a, b) => a + b, 0) >= 2);
 });
 
 test('detectSignals.overwork fires when elapsed >= threshold', () => {
@@ -91,7 +92,7 @@ test('detectSignals.loop does not fire when fewer than 3 match', () => {
 
 test('detectSignals.stress fires when keyword hits >= threshold', () => {
   const state = freshState();
-  state.keyword_freq = { stuck: 2, broken: 1, 'not working': 1 };
+  state.keyword_hits_per_turn = [2, 1, 1]; // 4 total hits across 3 turns
   const config = loadConfig();
   const signals = detectSignals(state, config);
   assert.ok(signals.some(s => s.type === 'stress'));
@@ -108,7 +109,7 @@ test('detectSignals.debt does not fire when ratio <= threshold', () => {
 
 test('detectSignals.stress does not fire when keyword hits < threshold', () => {
   const state = freshState();
-  state.keyword_freq = { stuck: 1 }; // only 1 hit, threshold is 3
+  state.keyword_hits_per_turn = [1]; // only 1 hit, threshold is 3
   const config = loadConfig();
   const signals = detectSignals(state, config);
   assert.ok(!signals.some(s => s.type === 'stress'));

@@ -25,7 +25,7 @@ export function freshState() {
     turn_count: 0,
     claude_tokens_total: 0,
     user_tokens_total: 0,
-    keyword_freq: {},
+    keyword_hits_per_turn: [],   // replaces keyword_freq: {}
     approach_hashes: [],
     vibe: loadConfig().vibe,
   };
