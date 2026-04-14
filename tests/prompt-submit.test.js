@@ -9,7 +9,7 @@ mkdirSync(TEST_DIR, { recursive: true });
 process.env.COASTER_STATE_DIR = TEST_DIR;
 process.env.COASTER_PLUGIN_ROOT = new URL('..', import.meta.url).pathname;
 
-const { updateMetrics, countKeywordHits } = await import('../hooks/prompt-submit.js');
+const { updateMetrics, countKeywordHits, detectSignals, buildInjection } = await import('../hooks/prompt-submit.js');
 const { readState, writeState, freshState, loadConfig } = await import('../hooks/state.js');
 
 test('updateMetrics increments turn_count', () => {
@@ -46,4 +46,64 @@ test('updateMetrics accumulates keyword_freq across calls', () => {
   updateMetrics("i'm stuck", state);
   updateMetrics("still stuck again", state);
   assert.ok((state.keyword_freq['stuck'] ?? 0) >= 2);
+});
+
+test('detectSignals.overwork fires when elapsed >= threshold', () => {
+  const state = freshState();
+  state.session_start = Math.floor(Date.now() / 1000) - 91 * 60;
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'overwork'));
+});
+
+test('detectSignals.overwork does not fire under threshold', () => {
+  const state = freshState();
+  state.session_start = Math.floor(Date.now() / 1000) - 30 * 60;
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'overwork'));
+});
+
+test('detectSignals.debt fires when claude ratio > threshold', () => {
+  const state = freshState();
+  state.claude_tokens_total = 9000;
+  state.user_tokens_total = 1000; // ratio = 0.9
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'debt'));
+});
+
+test('detectSignals.loop fires when 3+ of last 5 hashes match', () => {
+  const state = freshState();
+  state.approach_hashes = ['aaaa', 'bbbb', 'aaaa', 'aaaa', 'cccc'];
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'loop'));
+});
+
+test('detectSignals.loop does not fire when fewer than 3 match', () => {
+  const state = freshState();
+  state.approach_hashes = ['aaaa', 'bbbb', 'cccc', 'dddd', 'aaaa'];
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'loop'));
+});
+
+test('detectSignals.stress fires when keyword hits >= threshold', () => {
+  const state = freshState();
+  state.keyword_freq = { stuck: 2, broken: 1, 'not working': 1 };
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'stress'));
+});
+
+test('buildInjection returns empty string when no signals', () => {
+  assert.equal(buildInjection([], 'peer_coder'), '');
+});
+
+test('buildInjection returns formatted string when signals present', () => {
+  const result = buildInjection([{ type: 'overwork', value: '92min' }], 'peer_coder');
+  assert.match(result, /coaster/);
+  assert.match(result, /overwork/);
+  assert.match(result, /peer_coder/);
 });
