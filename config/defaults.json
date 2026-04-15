@@ -1,10 +1,13 @@
 {
+  "enabled": true,
   "vibe": "peer_coder",
   "thresholds": {
     "overwork_minutes": 90,
     "debt_ratio": 0.85,
     "loop_count": 3,
-    "stress_hits": 3
+    "stress_hits": 3,
+    "nudge_cooldown_turns": 5,
+    "nudge_dismissal_cooldown_turns": 20
   },
   "stress_keywords": [
     "stuck", "not working", "why", "broken", "frustrated",

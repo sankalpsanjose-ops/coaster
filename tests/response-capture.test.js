@@ -26,21 +26,37 @@ test('hashText differs for different inputs', () => {
   assert.notEqual(hashText('approach A: use a queue'), hashText('approach B: use a stack'));
 });
 
+// Helper: produce a JSONL entry in the real Claude Code transcript format
+function assistantEntry(text) {
+  return JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } });
+}
+function userEntry(text) {
+  return JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } });
+}
+
 test('extractLastAssistantText returns last assistant message text', () => {
   const lines = [
-    JSON.stringify({ role: 'user', content: [{ type: 'text', text: 'hello' }] }),
-    JSON.stringify({ role: 'assistant', content: [{ type: 'text', text: 'world' }] }),
-    JSON.stringify({ role: 'user', content: [{ type: 'text', text: 'again' }] }),
-    JSON.stringify({ role: 'assistant', content: [{ type: 'text', text: 'response text here' }] }),
+    userEntry('hello'),
+    assistantEntry('world'),
+    userEntry('again'),
+    assistantEntry('response text here'),
   ];
   const transcriptPath = join(TEST_DIR, 'transcript.jsonl');
   writeFileSync(transcriptPath, lines.join('\n'));
   assert.equal(extractLastAssistantText(transcriptPath), 'response text here');
 });
 
+test('extractLastAssistantText skips tool-only assistant entries', () => {
+  const toolEntry = JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'x', name: 'Bash', input: {} }] } });
+  const lines = [userEntry('hi'), toolEntry, assistantEntry('final text')];
+  const transcriptPath = join(TEST_DIR, 'transcript-tool.jsonl');
+  writeFileSync(transcriptPath, lines.join('\n'));
+  assert.equal(extractLastAssistantText(transcriptPath), 'final text');
+});
+
 test('extractLastAssistantText returns empty string when no assistant message', () => {
   const transcriptPath = join(TEST_DIR, 'transcript-empty.jsonl');
-  writeFileSync(transcriptPath, JSON.stringify({ role: 'user', content: [{ type: 'text', text: 'hi' }] }));
+  writeFileSync(transcriptPath, userEntry('hi'));
   assert.equal(extractLastAssistantText(transcriptPath), '');
 });
 
@@ -50,10 +66,7 @@ test('processStopEvent appends hash to approach_hashes and keeps last 5', () => 
   writeState(state);
 
   const transcriptPath = join(TEST_DIR, 'transcript-stop.jsonl');
-  writeFileSync(transcriptPath, JSON.stringify({
-    role: 'assistant',
-    content: [{ type: 'text', text: 'new approach using recursion to solve this' }]
-  }));
+  writeFileSync(transcriptPath, assistantEntry('new approach using recursion to solve this'));
 
   processStopEvent(transcriptPath);
 
@@ -69,10 +82,7 @@ test('processStopEvent adds to claude_tokens_total', () => {
 
   const transcriptPath = join(TEST_DIR, 'transcript-tokens.jsonl');
   const responseText = 'a'.repeat(400); // 400 chars ≈ 100 tokens
-  writeFileSync(transcriptPath, JSON.stringify({
-    role: 'assistant',
-    content: [{ type: 'text', text: responseText }]
-  }));
+  writeFileSync(transcriptPath, assistantEntry(responseText));
 
   processStopEvent(transcriptPath);
 

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readState, writeState } from './state.js';
+import { readState, writeState, loadConfig } from './state.js';
 
 export function hashText(text) {
   return createHash('sha256').update(text.slice(0, 80)).digest('hex').slice(0, 4);
@@ -14,11 +14,11 @@ export function extractLastAssistantText(transcriptPath) {
       .filter(l => l.trim());
 
     for (let i = lines.length - 1; i >= 0; i--) {
-      const msg = JSON.parse(lines[i]);
-      if (msg.role === 'assistant') {
-        const textPart = (msg.content ?? []).find(p => p.type === 'text');
-        return textPart?.text ?? '';
-      }
+      const entry = JSON.parse(lines[i]);
+      if (entry.type !== 'assistant') continue;
+      const content = entry.message?.content ?? [];
+      const textPart = content.find(p => p.type === 'text');
+      if (textPart?.text) return textPart.text;
     }
   } catch {}
   return '';
@@ -38,11 +38,15 @@ export function processStopEvent(transcriptPath) {
 
 // Hook entrypoint
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const input = JSON.parse(await readStdin());
-  if (input.transcript_path) {
-    processStopEvent(input.transcript_path);
-  }
-  // Stop hook output is ignored by Claude Code; exit cleanly
+  try {
+    if (loadConfig().enabled === false) process.exit(0);
+    const raw = await readStdin();
+    const input = JSON.parse(raw || '{}');
+    if (input.transcript_path) {
+      processStopEvent(input.transcript_path);
+    }
+    // Stop hook output is ignored by Claude Code; exit cleanly
+  } catch { /* never block Claude Code */ }
 }
 
 async function readStdin() {

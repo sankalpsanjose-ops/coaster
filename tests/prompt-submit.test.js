@@ -9,7 +9,7 @@ mkdirSync(TEST_DIR, { recursive: true });
 process.env.COASTER_STATE_DIR = TEST_DIR;
 process.env.COASTER_PLUGIN_ROOT = new URL('..', import.meta.url).pathname;
 
-const { updateMetrics, countKeywordHits, detectSignals, buildInjection } = await import('../hooks/prompt-submit.js');
+const { updateMetrics, countKeywordHits, detectSignals, buildInjection, isDismissal } = await import('../hooks/prompt-submit.js');
 const { readState, writeState, freshState, loadConfig } = await import('../hooks/state.js');
 
 test('updateMetrics increments turn_count', () => {
@@ -124,4 +124,55 @@ test('buildInjection returns formatted string when signals present', () => {
   assert.match(result, /coaster/);
   assert.match(result, /overwork/);
   assert.match(result, /peer_coder/);
+});
+
+test('detectSignals suppresses signal within cooldown window', () => {
+  const state = freshState();
+  state.turn_count = 7;
+  state.keyword_hits_per_turn = [2, 1, 1]; // stress threshold crossed
+  state.last_nudge_turn = { stress: 5 }; // nudged 2 turns ago, cooldown=5
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'stress'), 'stress should be suppressed within cooldown');
+});
+
+test('isDismissal detects no, just the nudge', () => {
+  assert.ok(isDismissal('no, just the nudge'));
+  assert.ok(isDismissal('No, Just the Nudge'));
+  assert.ok(isDismissal('[no]'));
+  assert.ok(isDismissal('no'));
+  assert.ok(!isDismissal('yes'));
+  assert.ok(!isDismissal('ugh this is broken'));
+});
+
+test('detectSignals applies dismissal cooldown after user says no', () => {
+  const state = freshState();
+  state.turn_count = 8;
+  state.keyword_hits_per_turn = [2, 1, 1];
+  state.last_nudge_turn = { stress: 6 };
+  state.last_dismissal_turn = { stress: 7 }; // dismissed 1 turn ago
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(!signals.some(s => s.type === 'stress'), 'stress suppressed by dismissal cooldown');
+});
+
+test('detectSignals fires signal after cooldown expires', () => {
+  const state = freshState();
+  state.turn_count = 12;
+  state.keyword_hits_per_turn = [2, 1, 1]; // stress threshold crossed
+  state.last_nudge_turn = { stress: 5 }; // nudged 7 turns ago, cooldown=5
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'stress'), 'stress should fire after cooldown expires');
+});
+
+test('detectSignals fires signal after dismissal cooldown expires', () => {
+  const state = freshState();
+  state.turn_count = 30;
+  state.keyword_hits_per_turn = [2, 1, 1];
+  state.last_nudge_turn = { stress: 6 };
+  state.last_dismissal_turn = { stress: 7 }; // dismissed 23 turns ago, dismissal cooldown=20
+  const config = loadConfig();
+  const signals = detectSignals(state, config);
+  assert.ok(signals.some(s => s.type === 'stress'), 'stress fires after dismissal cooldown expires');
 });

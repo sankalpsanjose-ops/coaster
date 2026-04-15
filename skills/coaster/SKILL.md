@@ -1,6 +1,6 @@
 ---
 name: coaster
-description: Cognitive wellness monitor — interprets coaster signals and delivers vibe-appropriate nudges with optional handoffs
+description: INVOKE immediately when you see [coaster: ...] in your context. Cognitive wellness monitor — interprets signals and delivers vibe-appropriate nudges with optional handoffs.
 ---
 
 # Coaster

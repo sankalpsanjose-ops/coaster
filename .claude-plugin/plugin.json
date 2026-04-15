@@ -1,0 +1,9 @@
+{
+  "name": "coaster",
+  "description": "Cognitive wellness monitor for Claude Code — detects overwork, stress, debt, and loop signals and delivers vibe-appropriate nudges",
+  "version": "1.0.0",
+  "author": {
+    "name": "Sankalp Patil",
+    "email": "sankalpsanjose@gmail.com"
+  }
+}

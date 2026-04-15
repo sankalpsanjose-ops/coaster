@@ -45,8 +45,8 @@ test('full session: loop signal fires after repeated approach hashes', () => {
 
   for (let i = 0; i < 5; i++) {
     writeFileSync(transcriptPath, JSON.stringify({
-      role: 'assistant',
-      content: [{ type: 'text', text: sameResponse }]
+      type: 'assistant',
+      message: { role: 'assistant', content: [{ type: 'text', text: sameResponse }] }
     }));
     processStopEvent(transcriptPath);
   }
